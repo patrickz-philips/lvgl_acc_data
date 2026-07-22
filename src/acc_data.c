@@ -10,15 +10,29 @@
 #define ACC_DATA_POINT_COUNT     (ACC_DATA_WINDOW_MS / ACC_DATA_DISPLAY_PERIOD_MS)
 #define ACC_DATA_AXIS_MIN        (-32768)
 #define ACC_DATA_AXIS_MAX        32767
+#define STOPWATCH_UPDATE_MS      100U
+#define STOPWATCH_BLINK_MS       500U
+
+typedef enum {
+    STOPWATCH_READY = 0,
+    STOPWATCH_RUNNING,
+    STOPWATCH_STOPPED,
+} stopwatch_state_t;
 
 typedef struct {
     lv_obj_t * chart;
     lv_obj_t * x_value;
     lv_obj_t * y_value;
     lv_obj_t * z_value;
+    lv_obj_t * stopwatch_label;
+    lv_obj_t * stopwatch_indicator;
+    lv_timer_t * stopwatch_timer;
     lv_chart_series_t * x_series;
     lv_chart_series_t * y_series;
     lv_chart_series_t * z_series;
+    stopwatch_state_t stopwatch_state;
+    uint32_t stopwatch_start_tick;
+    uint32_t stopwatch_elapsed_ms;
 } acc_data_ctx_t;
 
 static acc_data_ctx_t g_ctx;
@@ -56,6 +70,33 @@ static lv_obj_t * create_axis_label(lv_obj_t * parent, const char * text, lv_ali
     return label;
 }
 
+static void stopwatch_update(uint32_t elapsed_ms)
+{
+    const uint32_t total_seconds = elapsed_ms / 1000U;
+    const uint32_t minutes = total_seconds / 60U;
+    const uint32_t seconds = total_seconds % 60U;
+    lv_label_set_text_fmt(g_ctx.stopwatch_label, "%02lu:%02lu",
+                          (unsigned long)minutes, (unsigned long)seconds);
+}
+
+static void stopwatch_timer_cb(lv_timer_t * timer)
+{
+    (void)timer;
+
+    if(g_ctx.stopwatch_state != STOPWATCH_RUNNING) {
+        return;
+    }
+
+    const uint32_t elapsed_ms = lv_tick_elaps(g_ctx.stopwatch_start_tick);
+    stopwatch_update(elapsed_ms);
+
+    if(((elapsed_ms / STOPWATCH_BLINK_MS) % 2U) == 0U) {
+        lv_obj_clear_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 void acc_data_push_sample(int16_t x, int16_t y, int16_t z)
 {
     if(g_ctx.chart == NULL) {
@@ -68,6 +109,30 @@ void acc_data_push_sample(int16_t x, int16_t y, int16_t z)
     lv_label_set_text_fmt(g_ctx.x_value, "%d", (int)x);
     lv_label_set_text_fmt(g_ctx.y_value, "%d", (int)y);
     lv_label_set_text_fmt(g_ctx.z_value, "%d", (int)z);
+}
+
+void acc_data_handle_boot_button(void)
+{
+    if(g_ctx.stopwatch_label == NULL || g_ctx.stopwatch_indicator == NULL) {
+        return;
+    }
+
+    if(g_ctx.stopwatch_state == STOPWATCH_READY) {
+        g_ctx.stopwatch_start_tick = lv_tick_get();
+        g_ctx.stopwatch_state = STOPWATCH_RUNNING;
+        stopwatch_update(0U);
+        lv_obj_clear_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+    } else if(g_ctx.stopwatch_state == STOPWATCH_RUNNING) {
+        g_ctx.stopwatch_elapsed_ms = lv_tick_elaps(g_ctx.stopwatch_start_tick);
+        g_ctx.stopwatch_state = STOPWATCH_STOPPED;
+        stopwatch_update(g_ctx.stopwatch_elapsed_ms);
+        lv_obj_add_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        g_ctx.stopwatch_elapsed_ms = 0U;
+        g_ctx.stopwatch_state = STOPWATCH_READY;
+        stopwatch_update(0U);
+        lv_obj_add_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 void acc_data_ui_init(void)
@@ -119,24 +184,23 @@ void acc_data_ui_init(void)
     g_ctx.x_series = lv_chart_add_series(g_ctx.chart, lv_color_hex(0xFF4D55), LV_CHART_AXIS_PRIMARY_Y);
     g_ctx.y_series = lv_chart_add_series(g_ctx.chart, lv_color_hex(0x46D17A), LV_CHART_AXIS_PRIMARY_Y);
     g_ctx.z_series = lv_chart_add_series(g_ctx.chart, lv_color_hex(0x4295FF), LV_CHART_AXIS_PRIMARY_Y);
-    
 
-    create_axis_label(screen, "32767", LV_ALIGN_TOP_LEFT, 3, 109);
     create_axis_label(screen, "0", LV_ALIGN_TOP_LEFT, 34, 267);
-    create_axis_label(screen, "-32768", LV_ALIGN_TOP_LEFT, 0, 425);
 
-    static const char * time_labels[] = {"0", "500", "1000", "1500", "2000", "2500"};
-    for(uint32_t index = 0; index < 6U; index++) {
-        lv_obj_t * label = lv_label_create(screen);
-        lv_label_set_text(label, time_labels[index]);
-        set_text_style(label, &lv_font_montserrat_12, lv_color_hex(0x8793A1));
-        lv_obj_set_width(label, 44);
-        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(label, 57 + (int32_t)(index * 63U), 444);
-    }
+    g_ctx.stopwatch_label = lv_label_create(screen);
+    lv_label_set_text(g_ctx.stopwatch_label, "00:00");
+    set_text_style(g_ctx.stopwatch_label, &lv_font_montserrat_16, lv_color_hex(0xF4F7FA));
+    lv_obj_align(g_ctx.stopwatch_label, LV_ALIGN_BOTTOM_MID, 16, -13);
 
-    lv_obj_t * time_unit = lv_label_create(screen);
-    lv_label_set_text(time_unit, "TIME / ms");
-    set_text_style(time_unit, &lv_font_montserrat_12, lv_color_hex(0x8793A1));
-    lv_obj_align(time_unit, LV_ALIGN_BOTTOM_MID, 23, -14);
+    g_ctx.stopwatch_indicator = lv_obj_create(screen);
+    lv_obj_remove_style_all(g_ctx.stopwatch_indicator);
+    lv_obj_set_size(g_ctx.stopwatch_indicator, 8, 8);
+    lv_obj_set_style_radius(g_ctx.stopwatch_indicator, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(g_ctx.stopwatch_indicator, lv_color_hex(0x46D17A), 0);
+    lv_obj_set_style_bg_opa(g_ctx.stopwatch_indicator, LV_OPA_COVER, 0);
+    lv_obj_align_to(g_ctx.stopwatch_indicator, g_ctx.stopwatch_label, LV_ALIGN_OUT_LEFT_MID, -7, 0);
+    lv_obj_add_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+
+    g_ctx.stopwatch_state = STOPWATCH_READY;
+    g_ctx.stopwatch_timer = lv_timer_create(stopwatch_timer_cb, STOPWATCH_UPDATE_MS, NULL);
 }

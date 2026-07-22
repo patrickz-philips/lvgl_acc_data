@@ -63,9 +63,13 @@ static void model_apply_event(const model_event_t * event)
     } else if (event->type == MODEL_EVENT_TYPE_PMU_DATA) {
         s_pmu_data = event->data.pmu_data;
     } else if (event->type == MODEL_EVENT_TYPE_BUTTON) {
-        ESP_LOGD(TAG, "Reserved button event: source=%u, press=%u",
-                 (unsigned int)event->data.button.source,
-                 (unsigned int)event->data.button.press_type);
+        if (event->data.button.source == MODEL_BUTTON_SOURCE_GPIO0) {
+            acc_data_handle_boot_button();
+        } else {
+            ESP_LOGD(TAG, "Reserved button event: source=%u, press=%u",
+                     (unsigned int)event->data.button.source,
+                     (unsigned int)event->data.button.press_type);
+        }
     }
 }
 
