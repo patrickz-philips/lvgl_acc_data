@@ -4,10 +4,10 @@
 
 #include "acc_data.h"
 
-#include "lvgl/lvgl.h"
+#include "lvgl.h"
 
 #define ACC_DATA_WINDOW_MS       2500U
-#define ACC_DATA_POINT_COUNT     (ACC_DATA_WINDOW_MS / ACC_DATA_SAMPLE_PERIOD_MS)
+#define ACC_DATA_POINT_COUNT     (ACC_DATA_WINDOW_MS / ACC_DATA_DISPLAY_PERIOD_MS)
 #define ACC_DATA_AXIS_MIN        (-32768)
 #define ACC_DATA_AXIS_MAX        32767
 
@@ -54,25 +54,6 @@ static lv_obj_t * create_axis_label(lv_obj_t * parent, const char * text, lv_ali
     set_text_style(label, &lv_font_montserrat_12, lv_color_hex(0x8793A1));
     lv_obj_align(label, align, x, y);
     return label;
-}
-
-static int16_t triangle_wave(uint16_t phase, int32_t amplitude, int32_t offset)
-{
-    int32_t value = phase < 100U ? (int32_t)phase : (int32_t)(200U - phase);
-    value = ((value * 2) - 100) * amplitude / 100 + offset;
-    return (int16_t)value;
-}
-
-static void simulator_timer_cb(lv_timer_t * timer)
-{
-    static uint16_t phase;
-    (void)timer;
-
-    int16_t x = triangle_wave(phase, 15000, 0);
-    int16_t y = triangle_wave((uint16_t)((phase + 50U) % 200U), 11000, 2000);
-    int16_t z = triangle_wave((uint16_t)((phase + 110U) % 200U), 7000, 16000);
-    acc_data_push_sample(x, y, z);
-    phase = (uint16_t)((phase + 1U) % 200U);
 }
 
 void acc_data_push_sample(int16_t x, int16_t y, int16_t z)
@@ -138,6 +119,7 @@ void acc_data_ui_init(void)
     g_ctx.x_series = lv_chart_add_series(g_ctx.chart, lv_color_hex(0xFF4D55), LV_CHART_AXIS_PRIMARY_Y);
     g_ctx.y_series = lv_chart_add_series(g_ctx.chart, lv_color_hex(0x46D17A), LV_CHART_AXIS_PRIMARY_Y);
     g_ctx.z_series = lv_chart_add_series(g_ctx.chart, lv_color_hex(0x4295FF), LV_CHART_AXIS_PRIMARY_Y);
+    
 
     create_axis_label(screen, "32767", LV_ALIGN_TOP_LEFT, 3, 109);
     create_axis_label(screen, "0", LV_ALIGN_TOP_LEFT, 34, 267);
@@ -157,6 +139,4 @@ void acc_data_ui_init(void)
     lv_label_set_text(time_unit, "TIME / ms");
     set_text_style(time_unit, &lv_font_montserrat_12, lv_color_hex(0x8793A1));
     lv_obj_align(time_unit, LV_ALIGN_BOTTOM_MID, 23, -14);
-
-    lv_timer_create(simulator_timer_cb, ACC_DATA_SAMPLE_PERIOD_MS, NULL);
 }
