@@ -62,6 +62,7 @@ static void model_apply_event(const model_event_t * event)
         }
     } else if (event->type == MODEL_EVENT_TYPE_PMU_DATA) {
         s_pmu_data = event->data.pmu_data;
+        acc_data_set_battery_percent(s_pmu_data.bat_percent);
     } else if (event->type == MODEL_EVENT_TYPE_BUTTON) {
         if (event->data.button.source == MODEL_BUTTON_SOURCE_GPIO0) {
             acc_data_handle_boot_button();

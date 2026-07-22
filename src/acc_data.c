@@ -24,6 +24,7 @@ typedef struct {
     lv_obj_t * x_value;
     lv_obj_t * y_value;
     lv_obj_t * z_value;
+    lv_obj_t * battery_label;
     lv_obj_t * stopwatch_label;
     lv_obj_t * stopwatch_indicator;
     lv_timer_t * stopwatch_timer;
@@ -111,6 +112,15 @@ void acc_data_push_sample(int16_t x, int16_t y, int16_t z)
     lv_label_set_text_fmt(g_ctx.z_value, "%d", (int)z);
 }
 
+void acc_data_set_battery_percent(uint8_t percent)
+{
+    if(g_ctx.battery_label == NULL) {
+        return;
+    }
+
+    lv_label_set_text_fmt(g_ctx.battery_label, "%u%%", (unsigned int)percent);
+}
+
 void acc_data_handle_boot_button(void)
 {
     if(g_ctx.stopwatch_label == NULL || g_ctx.stopwatch_indicator == NULL) {
@@ -146,12 +156,12 @@ void acc_data_ui_init(void)
     lv_obj_t * title = lv_label_create(screen);
     lv_label_set_text(title, "ACCELEROMETER");
     set_text_style(title, &lv_font_montserrat_20, lv_color_hex(0xF4F7FA));
-    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 18, 16);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 50, 16);
 
-    lv_obj_t * unit = lv_label_create(screen);
-    lv_label_set_text(unit, "RAW / LSB");
-    set_text_style(unit, &lv_font_montserrat_12, lv_color_hex(0x8793A1));
-    lv_obj_align(unit, LV_ALIGN_TOP_RIGHT, -18, 22);
+    g_ctx.battery_label = lv_label_create(screen);
+    lv_label_set_text(g_ctx.battery_label, "0%");
+    set_text_style(g_ctx.battery_label, &lv_font_montserrat_12, lv_color_hex(0x8793A1));
+    lv_obj_align(g_ctx.battery_label, LV_ALIGN_TOP_RIGHT, -50, 22);
 
     lv_obj_t * values = lv_obj_create(screen);
     lv_obj_remove_style_all(values);
