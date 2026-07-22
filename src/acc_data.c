@@ -26,6 +26,7 @@ typedef struct {
     lv_obj_t * z_value;
     lv_obj_t * battery_label;
     lv_obj_t * stopwatch_label;
+    lv_obj_t * save_status_label;
     lv_obj_t * stopwatch_indicator;
     lv_timer_t * stopwatch_timer;
     lv_chart_series_t * x_series;
@@ -121,10 +122,10 @@ void acc_data_set_battery_percent(uint8_t percent)
     lv_label_set_text_fmt(g_ctx.battery_label, "%u%%", (unsigned int)percent);
 }
 
-void acc_data_handle_boot_button(void)
+acc_data_record_action_t acc_data_handle_boot_button(void)
 {
     if(g_ctx.stopwatch_label == NULL || g_ctx.stopwatch_indicator == NULL) {
-        return;
+        return ACC_DATA_RECORD_ACTION_NONE;
     }
 
     if(g_ctx.stopwatch_state == STOPWATCH_READY) {
@@ -132,17 +133,30 @@ void acc_data_handle_boot_button(void)
         g_ctx.stopwatch_state = STOPWATCH_RUNNING;
         stopwatch_update(0U);
         lv_obj_clear_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(g_ctx.save_status_label, LV_OBJ_FLAG_HIDDEN);
+        return ACC_DATA_RECORD_ACTION_START;
     } else if(g_ctx.stopwatch_state == STOPWATCH_RUNNING) {
         g_ctx.stopwatch_elapsed_ms = lv_tick_elaps(g_ctx.stopwatch_start_tick);
         g_ctx.stopwatch_state = STOPWATCH_STOPPED;
         stopwatch_update(g_ctx.stopwatch_elapsed_ms);
         lv_obj_add_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        g_ctx.stopwatch_elapsed_ms = 0U;
-        g_ctx.stopwatch_state = STOPWATCH_READY;
-        stopwatch_update(0U);
-        lv_obj_add_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(g_ctx.save_status_label, "saving");
+        lv_obj_clear_flag(g_ctx.save_status_label, LV_OBJ_FLAG_HIDDEN);
+        return ACC_DATA_RECORD_ACTION_STOP;
     }
+
+    return ACC_DATA_RECORD_ACTION_NONE;
+}
+
+void acc_data_set_save_finished(bool success)
+{
+    if(g_ctx.save_status_label == NULL) {
+        return;
+    }
+
+    lv_label_set_text(g_ctx.save_status_label, success ? "finish" : "error");
+    lv_obj_clear_flag(g_ctx.save_status_label, LV_OBJ_FLAG_HIDDEN);
+    g_ctx.stopwatch_state = STOPWATCH_READY;
 }
 
 void acc_data_ui_init(void)
@@ -201,6 +215,12 @@ void acc_data_ui_init(void)
     lv_label_set_text(g_ctx.stopwatch_label, "00:00");
     set_text_style(g_ctx.stopwatch_label, &lv_font_montserrat_16, lv_color_hex(0xF4F7FA));
     lv_obj_align(g_ctx.stopwatch_label, LV_ALIGN_BOTTOM_MID, 16, -13);
+
+    g_ctx.save_status_label = lv_label_create(screen);
+    lv_label_set_text(g_ctx.save_status_label, "saving");
+    set_text_style(g_ctx.save_status_label, &lv_font_montserrat_12, lv_color_hex(0x8793A1));
+    lv_obj_align_to(g_ctx.save_status_label, g_ctx.stopwatch_label, LV_ALIGN_OUT_RIGHT_MID, 10, 0);
+    lv_obj_add_flag(g_ctx.save_status_label, LV_OBJ_FLAG_HIDDEN);
 
     g_ctx.stopwatch_indicator = lv_obj_create(screen);
     lv_obj_remove_style_all(g_ctx.stopwatch_indicator);
