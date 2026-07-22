@@ -17,6 +17,7 @@ typedef enum {
     MODEL_EVENT_TYPE_PMU_DATA,
     MODEL_EVENT_TYPE_BUTTON,
     MODEL_EVENT_TYPE_SD_SAVE_FINISHED,
+    MODEL_EVENT_TYPE_SDCARD_MISSING,
 } model_event_type_t;
 
 typedef struct {
@@ -84,6 +85,8 @@ static void model_apply_event(const model_event_t * event)
         }
     } else if (event->type == MODEL_EVENT_TYPE_SD_SAVE_FINISHED) {
         acc_data_set_save_finished(event->data.save_success);
+    } else if (event->type == MODEL_EVENT_TYPE_SDCARD_MISSING) {
+        acc_data_set_sdcard_missing();
     }
 }
 
@@ -171,5 +174,13 @@ bool model_post_sd_save_finished(bool success)
         .type = MODEL_EVENT_TYPE_SD_SAVE_FINISHED,
     };
     event.data.save_success = success;
+    return model_enqueue_event(&event);
+}
+
+bool model_post_sdcard_missing(void)
+{
+    const model_event_t event = {
+        .type = MODEL_EVENT_TYPE_SDCARD_MISSING,
+    };
     return model_enqueue_event(&event);
 }

@@ -25,6 +25,7 @@ void acc_data_push_sample(int16_t x, int16_t y, int16_t z);
 void acc_data_set_battery_percent(uint8_t percent);
 acc_data_record_action_t acc_data_handle_boot_button(void);
 void acc_data_set_save_finished(bool success);
+void acc_data_set_sdcard_missing(void);
 
 #ifdef __cplusplus
 } /* extern "C" */

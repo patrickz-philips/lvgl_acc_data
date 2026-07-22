@@ -32,6 +32,7 @@ bool model_post_acc_data(const acc_data_sample_t * sample);
 bool model_post_pmu_data(const pmu_power_data_t * data);
 bool model_post_button_event(model_button_source_t source, model_button_press_t press_type);
 bool model_post_sd_save_finished(bool success);
+bool model_post_sdcard_missing(void);
 
 #ifdef __cplusplus
 }

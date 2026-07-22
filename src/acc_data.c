@@ -159,6 +159,23 @@ void acc_data_set_save_finished(bool success)
     g_ctx.stopwatch_state = STOPWATCH_READY;
 }
 
+void acc_data_set_sdcard_missing(void)
+{
+    if(g_ctx.stopwatch_label == NULL || g_ctx.stopwatch_indicator == NULL ||
+       g_ctx.save_status_label == NULL) {
+        return;
+    }
+
+    if(g_ctx.stopwatch_state == STOPWATCH_RUNNING) {
+        g_ctx.stopwatch_elapsed_ms = lv_tick_elaps(g_ctx.stopwatch_start_tick);
+        stopwatch_update(g_ctx.stopwatch_elapsed_ms);
+    }
+    g_ctx.stopwatch_state = STOPWATCH_READY;
+    lv_obj_add_flag(g_ctx.stopwatch_indicator, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(g_ctx.save_status_label, "sdcard x");
+    lv_obj_clear_flag(g_ctx.save_status_label, LV_OBJ_FLAG_HIDDEN);
+}
+
 void acc_data_ui_init(void)
 {
     lv_obj_t * screen = lv_screen_active();
