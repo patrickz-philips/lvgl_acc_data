@@ -8,8 +8,6 @@
 extern "C" {
 #endif
 
-#define ACC_DATA_SCREEN_WIDTH  410
-#define ACC_DATA_SCREEN_HEIGHT 502
 #define ACC_DATA_DISPLAY_PERIOD_MS 20U
 
 typedef enum {
