@@ -1,12 +1,15 @@
 #include "model.h"
 
 #include "acc_data.h"
+#include "board_config.h"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "lvgl.h"
+#if BOARD_HAS_SD
 #include "sd_acc_writer.h"
+#endif
 
 static const char * TAG = "acc_data_model";
 static const uint32_t MODEL_TIMER_PERIOD_MS = 20U;
@@ -71,6 +74,7 @@ static void model_apply_event(const model_event_t * event)
     } else if (event->type == MODEL_EVENT_TYPE_BUTTON) {
         if (event->data.button.source == MODEL_BUTTON_SOURCE_GPIO0) {
             const acc_data_record_action_t action = acc_data_handle_boot_button();
+#if BOARD_HAS_SD
             if (action == ACC_DATA_RECORD_ACTION_START && !sd_acc_writer_request_start()) {
                 ESP_LOGE(TAG, "Failed to request SD recording start");
                 acc_data_set_save_finished(false);
@@ -78,6 +82,9 @@ static void model_apply_event(const model_event_t * event)
                 ESP_LOGE(TAG, "Failed to request SD recording stop");
                 acc_data_set_save_finished(false);
             }
+#else
+            (void)action;
+#endif
         } else {
             ESP_LOGD(TAG, "Reserved button event: source=%u, press=%u",
                      (unsigned int)event->data.button.source,
